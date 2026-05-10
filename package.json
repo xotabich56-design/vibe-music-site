@@ -1,0 +1,10 @@
+{
+  "name": "collect-stars-mvp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Готовый MVP детской HTML5-игры Собери звездочки.",
+  "scripts": {
+    "test": "node test-smoke.js",
+    "serve": "python3 -m http.server 4173"
+  }
+}

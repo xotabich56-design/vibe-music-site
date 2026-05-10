@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Собери звездочки</title>
+  <meta name="description" content="Готовый MVP детской HTML5-игры: откройте index.html в браузере и собирайте звездочки." />
+  <meta name="theme-color" content="#89d7ff" />
+  <style>
+    :root {
+      --sky: #89d7ff;
+      --grass: #7bd66b;
+      --panel: #fff7bc;
+      --pink: #ff75a8;
+      --purple: #8b78ff;
+      --dark: #345;
+      --star: #ffd83d;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(#c8f1ff 0%, #fff5bf 100%);
+      color: var(--dark);
+      font-family: "Comic Sans MS", "Trebuchet MS", Arial, sans-serif;
+      overflow: hidden;
+    }
+
+    .game-shell {
+      width: min(96vw, 920px);
+      padding: 14px;
+      border: 6px solid #fff;
+      border-radius: 34px;
+      background: #fff3a8;
+      box-shadow: 0 12px 0 #efbc5b, 0 18px 28px rgba(63, 72, 94, 0.24);
+    }
+
+    .top-bar {
+      display: grid;
+      grid-template-columns: 1fr auto auto auto auto;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .hint, .stat, .restart-button, .big-button {
+      border: 4px solid #fff;
+      border-radius: 22px;
+      box-shadow: 0 5px 0 rgba(73, 91, 116, 0.18);
+      font-weight: 900;
+    }
+
+    .hint {
+      padding: 10px 14px;
+      background: #d9fffb;
+      font-size: clamp(16px, 2.4vw, 24px);
+    }
+
+    .stat {
+      min-width: 112px;
+      padding: 10px 12px;
+      background: var(--panel);
+      text-align: center;
+      font-size: clamp(17px, 2.2vw, 24px);
+    }
+
+    button {
+      color: var(--dark);
+      font-family: inherit;
+      cursor: pointer;
+      border: 0;
+    }
+
+    .restart-button {
+      padding: 10px 16px;
+      background: #ffb4ce;
+      font-size: clamp(16px, 2.1vw, 22px);
+    }
+
+    .fullscreen-button {
+      background: #b9f58e;
+    }
+
+    .restart-button:active, .big-button:active, .arrow-button:active {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 rgba(73, 91, 116, 0.18);
+    }
+
+    .field-wrap {
+      position: relative;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      max-height: 66vh;
+      border: 7px solid #fff;
+      border-radius: 30px;
+      background: var(--sky);
+      box-shadow: inset 0 -90px 0 var(--grass);
+      touch-action: none;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      border-radius: 30px;
+      background: rgba(255, 246, 190, 0.72);
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .card {
+      width: min(92%, 520px);
+      padding: 26px;
+      border: 6px solid #fff;
+      border-radius: 34px;
+      background: #fff8d6;
+      text-align: center;
+      box-shadow: 0 10px 0 #f6b84f;
+    }
+
+    .card h1 {
+      margin: 0 0 12px;
+      font-size: clamp(34px, 7vw, 64px);
+      line-height: 1;
+      color: #ff7b36;
+      text-shadow: 3px 3px 0 #fff;
+    }
+
+    .card p {
+      margin: 10px 0 20px;
+      font-size: clamp(20px, 3vw, 29px);
+      font-weight: 900;
+    }
+
+    .big-button {
+      padding: 16px 24px;
+      background: #91ec78;
+      font-size: clamp(22px, 4vw, 34px);
+    }
+
+    .open-note {
+      margin: 16px 0 0;
+      color: #627184;
+      font-size: clamp(13px, 2vw, 16px);
+      font-weight: 800;
+    }
+
+    .controls {
+      display: none;
+      grid-template-columns: repeat(3, 78px);
+      grid-template-rows: repeat(2, 70px);
+      justify-content: center;
+      gap: 10px;
+      margin-top: 14px;
+      user-select: none;
+    }
+
+    .arrow-button {
+      border: 5px solid #fff;
+      border-radius: 24px;
+      background: #a9a0ff;
+      color: #fff;
+      box-shadow: 0 6px 0 #7467d9;
+      font-size: 32px;
+      font-weight: 900;
+      text-shadow: 2px 2px 0 #655bd1;
+    }
+
+    .arrow-button[data-dir="up"] { grid-column: 2; }
+    .arrow-button[data-dir="left"] { grid-column: 1; grid-row: 2; }
+    .arrow-button[data-dir="down"] { grid-column: 2; grid-row: 2; }
+    .arrow-button[data-dir="right"] { grid-column: 3; grid-row: 2; }
+
+    @media (max-width: 760px) {
+      body {
+        align-items: flex-start;
+        overflow: auto;
+      }
+
+      .game-shell {
+        width: 100vw;
+        min-height: 100vh;
+        border-radius: 0;
+        border-width: 0;
+        box-shadow: none;
+      }
+
+      .top-bar {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .hint {
+        grid-column: 1 / -1;
+        text-align: center;
+      }
+
+      .restart-button {
+        grid-column: auto;
+      }
+
+      .fullscreen-button {
+        grid-column: 1 / -1;
+      }
+
+      canvas {
+        max-height: 52vh;
+        border-radius: 24px;
+      }
+
+      .controls {
+        display: grid;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="game-shell" aria-label="Детская игра Собери звездочки">
+    <section class="top-bar">
+      <div class="hint">Собери все звездочки! Двигайся стрелками или WASD.</div>
+      <div class="stat" id="score">⭐ 0/7</div>
+      <div class="stat" id="timer">⏰ 45</div>
+      <button class="restart-button" id="restartButton" type="button">Заново</button>
+      <button class="restart-button fullscreen-button" id="fullscreenButton" type="button">На весь экран</button>
+    </section>
+
+    <section class="field-wrap">
+      <canvas id="gameCanvas" width="800" height="600" aria-label="Игровое поле"></canvas>
+      <div class="overlay" id="overlay">
+        <div class="card">
+          <h1 id="overlayTitle">Собери звездочки!</h1>
+          <p id="overlayText">Помоги малышу найти все яркие звезды.</p>
+          <button class="big-button" id="startButton" type="button">Играть</button>
+          <p class="open-note" id="openNote">MVP готов: открой файл <b>index.html</b> двойным кликом.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="controls" aria-label="Кнопки управления">
+      <button class="arrow-button" data-dir="up" type="button" aria-label="Вверх">▲</button>
+      <button class="arrow-button" data-dir="left" type="button" aria-label="Влево">◀</button>
+      <button class="arrow-button" data-dir="down" type="button" aria-label="Вниз">▼</button>
+      <button class="arrow-button" data-dir="right" type="button" aria-label="Вправо">▶</button>
+    </section>
+  </main>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const timerEl = document.getElementById('timer');
+    const overlay = document.getElementById('overlay');
+    const overlayTitle = document.getElementById('overlayTitle');
+    const overlayText = document.getElementById('overlayText');
+    const startButton = document.getElementById('startButton');
+    const restartButton = document.getElementById('restartButton');
+    const fullscreenButton = document.getElementById('fullscreenButton');
+    const openNote = document.getElementById('openNote');
+
+    const STAR_COUNT = 7;
+    const GAME_SECONDS = 45;
+    const player = { x: 400, y: 470, radius: 28, speed: 245 };
+    const keys = new Set();
+    const stars = [];
+    let gameState = 'start';
+    let collected = 0;
+    let timeLeft = GAME_SECONDS;
+    let lastFrameTime = 0;
+    let timerId = null;
+
+    function resizeCanvas() {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.max(1, window.devicePixelRatio || 1);
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      draw();
+    }
+
+    function fieldSize() {
+      const rect = canvas.getBoundingClientRect();
+      return { width: rect.width, height: rect.height };
+    }
+
+    function randomBetween(min, max) {
+      return Math.random() * (max - min) + min;
+    }
+
+    function distance(a, b) {
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    }
+
+    function placeStars() {
+      stars.length = 0;
+      const { width, height } = fieldSize();
+      const grassTop = height * 0.72;
+      let attempts = 0;
+
+      while (stars.length < STAR_COUNT && attempts < 800) {
+        attempts += 1;
+        const star = {
+          x: randomBetween(55, width - 55),
+          y: randomBetween(80, grassTop - 20),
+          radius: 23,
+          wobble: Math.random() * Math.PI * 2,
+          collected: false
+        };
+        const farFromPlayer = distance(star, player) > 85;
+        const farFromStars = stars.every((other) => distance(star, other) > 82);
+        if (farFromPlayer && farFromStars) {
+          stars.push(star);
+        }
+      }
+    }
+
+    function resetGame(showStart = false) {
+      const { width, height } = fieldSize();
+      player.x = width / 2;
+      player.y = height * 0.79;
+      collected = 0;
+      timeLeft = GAME_SECONDS;
+      keys.clear();
+      placeStars();
+      updateHud();
+      clearInterval(timerId);
+      timerId = null;
+      gameState = showStart ? 'start' : 'playing';
+
+      if (showStart) {
+        showOverlay('Собери звездочки!', 'Помоги малышу найти все яркие звезды.', 'Играть');
+      } else {
+        hideOverlay();
+        startTimer();
+      }
+      draw();
+    }
+
+    function startTimer() {
+      timerId = setInterval(() => {
+        if (gameState !== 'playing') return;
+        timeLeft -= 1;
+        updateHud();
+        if (timeLeft <= 0) {
+          finishGame(false);
+        }
+      }, 1000);
+    }
+
+    function updateHud() {
+      scoreEl.textContent = `⭐ ${collected}/${STAR_COUNT}`;
+      timerEl.textContent = `⏰ ${Math.max(0, timeLeft)}`;
+    }
+
+    function showOverlay(title, text, buttonText) {
+      overlayTitle.textContent = title;
+      overlayText.textContent = text;
+      startButton.textContent = buttonText;
+      openNote.hidden = buttonText !== 'Играть';
+      overlay.classList.remove('hidden');
+    }
+
+    function hideOverlay() {
+      overlay.classList.add('hidden');
+    }
+
+    function finishGame(won) {
+      gameState = won ? 'win' : 'lose';
+      clearInterval(timerId);
+      timerId = null;
+      if (won) {
+        showOverlay('Ура! Победа!', 'Все звездочки дома. Ты молодец!', 'Сыграть снова');
+        beep(660, 0.12);
+        setTimeout(() => beep(880, 0.18), 140);
+      } else {
+        showOverlay('Ой, время вышло!', 'Ничего страшного. Попробуй еще раз!', 'Сыграть снова');
+        beep(220, 0.2);
+      }
+    }
+
+    function beep(frequency, duration) {
+      try {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContext) return;
+        const audioCtx = new AudioContext();
+        const oscillator = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        oscillator.frequency.value = frequency;
+        oscillator.type = 'sine';
+        gain.gain.value = 0.04;
+        oscillator.connect(gain);
+        gain.connect(audioCtx.destination);
+        oscillator.start();
+        oscillator.stop(audioCtx.currentTime + duration);
+      } catch (error) {
+        // Sound is optional; the game should keep working if a browser blocks audio.
+      }
+    }
+
+    function movePlayer(delta) {
+      if (gameState !== 'playing') return;
+      const { width, height } = fieldSize();
+      let dx = 0;
+      let dy = 0;
+      if (keys.has('ArrowLeft') || keys.has('KeyA')) dx -= 1;
+      if (keys.has('ArrowRight') || keys.has('KeyD')) dx += 1;
+      if (keys.has('ArrowUp') || keys.has('KeyW')) dy -= 1;
+      if (keys.has('ArrowDown') || keys.has('KeyS')) dy += 1;
+
+      if (dx !== 0 || dy !== 0) {
+        const length = Math.hypot(dx, dy);
+        player.x += (dx / length) * player.speed * delta;
+        player.y += (dy / length) * player.speed * delta;
+      }
+
+      player.x = Math.min(width - player.radius, Math.max(player.radius, player.x));
+      player.y = Math.min(height - player.radius, Math.max(player.radius + 20, player.y));
+      collectStars();
+    }
+
+    function collectStars() {
+      stars.forEach((star) => {
+        if (!star.collected && distance(player, star) < player.radius + star.radius * 0.72) {
+          star.collected = true;
+          collected += 1;
+          updateHud();
+          beep(760, 0.08);
+          if (collected === STAR_COUNT) {
+            finishGame(true);
+          }
+        }
+      });
+    }
+
+    function drawCloud(x, y, scale) {
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      ctx.beginPath();
+      ctx.arc(x, y, 22 * scale, 0, Math.PI * 2);
+      ctx.arc(x + 26 * scale, y - 9 * scale, 27 * scale, 0, Math.PI * 2);
+      ctx.arc(x + 56 * scale, y, 21 * scale, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawBackground(width, height) {
+      ctx.clearRect(0, 0, width, height);
+      ctx.fillStyle = '#89d7ff';
+      ctx.fillRect(0, 0, width, height);
+      ctx.fillStyle = '#ffdf55';
+      ctx.beginPath();
+      ctx.arc(width - 76, 72, 43, 0, Math.PI * 2);
+      ctx.fill();
+      drawCloud(48, 70, 1);
+      drawCloud(width * 0.45, 112, 0.8);
+      drawCloud(width * 0.7, 62, 0.7);
+      ctx.fillStyle = '#7bd66b';
+      ctx.fillRect(0, height * 0.72, width, height * 0.28);
+      ctx.fillStyle = '#63bd56';
+      for (let x = 8; x < width; x += 34) {
+        ctx.beginPath();
+        ctx.moveTo(x, height * 0.72 + 24);
+        ctx.lineTo(x + 9, height * 0.72);
+        ctx.lineTo(x + 18, height * 0.72 + 24);
+        ctx.fill();
+      }
+    }
+
+    function drawStar(star, time) {
+      if (star.collected) return;
+      const spin = Math.sin(time / 450 + star.wobble) * 0.13;
+      ctx.save();
+      ctx.translate(star.x, star.y);
+      ctx.rotate(spin);
+      ctx.fillStyle = '#ffd83d';
+      ctx.strokeStyle = '#ff9f2f';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      for (let i = 0; i < 10; i += 1) {
+        const angle = -Math.PI / 2 + i * Math.PI / 5;
+        const radius = i % 2 === 0 ? star.radius : star.radius * 0.45;
+        const x = Math.cos(angle) * radius;
+        const y = Math.sin(angle) * radius;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawRoundedRect(x, y, width, height, radius) {
+      if (typeof ctx.roundRect === 'function') {
+        ctx.roundRect(x, y, width, height, radius);
+        return;
+      }
+
+      ctx.moveTo(x + radius, y);
+      ctx.lineTo(x + width - radius, y);
+      ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+      ctx.lineTo(x + width, y + height - radius);
+      ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+      ctx.lineTo(x + radius, y + height);
+      ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+      ctx.lineTo(x, y + radius);
+      ctx.quadraticCurveTo(x, y, x + radius, y);
+    }
+
+    function drawPlayer() {
+      ctx.save();
+      ctx.translate(player.x, player.y);
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 7;
+      ctx.strokeStyle = '#6f4a35';
+      ctx.beginPath();
+      ctx.moveTo(-14, 30);
+      ctx.lineTo(-24, 51);
+      ctx.moveTo(14, 30);
+      ctx.lineTo(25, 51);
+      ctx.stroke();
+
+      ctx.fillStyle = '#ff7bac';
+      ctx.strokeStyle = '#fff';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      drawRoundedRect(-25, -1, 50, 52, 16);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffd2a6';
+      ctx.strokeStyle = '#6f4a35';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(0, -26, 28, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#6f4a35';
+      ctx.beginPath();
+      ctx.arc(-9, -30, 3, 0, Math.PI * 2);
+      ctx.arc(9, -30, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#d85a70';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, -22, 11, 0.15, Math.PI - 0.15);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#6f4a35';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(-24, 12);
+      ctx.lineTo(-43, 0);
+      ctx.moveTo(24, 12);
+      ctx.lineTo(43, 0);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function draw(time = 0) {
+      const { width, height } = fieldSize();
+      drawBackground(width, height);
+      stars.forEach((star) => drawStar(star, time));
+      drawPlayer();
+    }
+
+    function gameLoop(time) {
+      const delta = Math.min(0.04, (time - lastFrameTime) / 1000 || 0);
+      lastFrameTime = time;
+      movePlayer(delta);
+      draw(time);
+      requestAnimationFrame(gameLoop);
+    }
+
+    function keyToCode(event) {
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) {
+        return event.key;
+      }
+      return event.code;
+    }
+
+    window.addEventListener('keydown', (event) => {
+      const code = keyToCode(event);
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(code)) {
+        event.preventDefault();
+        keys.add(code);
+      }
+    });
+
+    window.addEventListener('keyup', (event) => {
+      keys.delete(keyToCode(event));
+    });
+
+    document.querySelectorAll('.arrow-button').forEach((button) => {
+      const map = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
+      const code = map[button.dataset.dir];
+      const press = (event) => {
+        event.preventDefault();
+        keys.add(code);
+      };
+      const release = (event) => {
+        event.preventDefault();
+        keys.delete(code);
+      };
+      button.addEventListener('pointerdown', press);
+      button.addEventListener('pointerup', release);
+      button.addEventListener('pointerleave', release);
+      button.addEventListener('pointercancel', release);
+    });
+
+    startButton.addEventListener('click', () => resetGame(false));
+    restartButton.addEventListener('click', () => resetGame(false));
+    fullscreenButton.addEventListener('click', () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.();
+        fullscreenButton.textContent = 'Обычный экран';
+      } else {
+        document.exitFullscreen?.();
+        fullscreenButton.textContent = 'На весь экран';
+      }
+    });
+
+    document.addEventListener('fullscreenchange', () => {
+      fullscreenButton.textContent = document.fullscreenElement ? 'Обычный экран' : 'На весь экран';
+      resizeCanvas();
+    });
+    window.addEventListener('resize', () => {
+      resizeCanvas();
+      const { width, height } = fieldSize();
+      player.x = Math.min(width - player.radius, Math.max(player.radius, player.x));
+      player.y = Math.min(height - player.radius, Math.max(player.radius + 20, player.y));
+    });
+
+    resetGame(true);
+    requestAnimationFrame(gameLoop);
+  </script>
+</body>
+</html>
